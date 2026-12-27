@@ -273,6 +273,20 @@ async def complete_provisioning(
     }
 
 
+_DUMMY_PQ_PUBLIC_KEY = None
+
+
+def _dummy_pq_public_key() -> str:
+    """Shape-only PQ signer key for test/CLI rotation payloads."""
+    global _DUMMY_PQ_PUBLIC_KEY
+    if _DUMMY_PQ_PUBLIC_KEY is None:
+        from yadacoin.core.pqkeychain import pq_kel_key
+
+        _, public_key, _ = pq_kel_key("deviceprovision-rotation-dummy", "test", 0)
+        _DUMMY_PQ_PUBLIC_KEY = public_key.hex()
+    return _DUMMY_PQ_PUBLIC_KEY
+
+
 def build_rotation_for_tests(
     request: dict, *, transaction_signature: str = "branch-tx"
 ) -> dict:
@@ -288,7 +302,7 @@ def build_rotation_for_tests(
     raw = {
         "id": transaction_signature,
         "transaction_signature": transaction_signature,
-        "public_key": "02" + "11" * 32,
+        "public_key": _dummy_pq_public_key(),
         "hash": "00" * 32,
         "relationship": relationship,
         "relationship_hash": __import__("hashlib").sha256(
@@ -299,7 +313,7 @@ def build_rotation_for_tests(
         ).hexdigest(),
         "outputs": [],
         "inputs": [],
-        "version": 7,
+        "version": 8,
         "fee": 0.0,
         "masternode_fee": 0.0,
     }

@@ -222,6 +222,48 @@ class TestService(unittest.IsolatedAsyncioTestCase):
             keys["twice_prerotated_key_hash"],
             created["request"]["twice_prerotated_key_hash"],
         )
+        from plugins.deviceprovision.device import build_device_branch_spend
+        from yadacoin.core.pqaddress import address_key_type
+
+        self.assertEqual(keys["key_type"], "pq")
+        self.assertEqual(keys["algorithm"], "ML-DSA-65")
+        self.assertEqual(keys["version"], 8)
+        self.assertEqual(address_key_type(keys["prerotated_key_hash"]), "pq")
+        self.assertEqual(address_key_type(keys["twice_prerotated_key_hash"]), "pq")
+        self.assertNotEqual(
+            keys["prerotated_key_hash"], keys["twice_prerotated_key_hash"]
+        )
+        self.assertEqual(len(bytes.fromhex(keys["kp0"]["public_key"])), 1952)
+        self.assertEqual(len(bytes.fromhex(keys["kp1"]["public_key"])), 1952)
+        self.assertEqual(
+            len(bytes.fromhex(keys["kp0"]["public_key"])),
+            len(bytes.fromhex(keys["kp1"]["public_key"])),
+        )
+        branch_txn = await build_device_branch_spend(
+            keys,
+            announcement_public_key_hash="announcement-public-key-hash",
+            inception_public_key_hash="identity-inception-tag",
+            outputs=[],
+            txn_time=1,
+        )
+        self.assertEqual(branch_txn.version, 8)
+        self.assertEqual(branch_txn.rotations[0].public_key_hash, keys["prerotated_key_hash"])
+        self.assertEqual(branch_txn.rotations[0].prev_public_key_hash, "announcement-public-key-hash")
+        self.assertEqual(branch_txn.rotations[1].public_key_hash, keys["twice_prerotated_key_hash"])
+        # Follow-up spend links from the previous branch tip using the next
+        # deterministic PQ key indices.
+        from plugins.deviceprovision.device import derive_device_key
+
+        next_key = derive_device_key(keys["seed_material"], 2)
+        next_txn = await build_device_branch_spend(
+            keys,
+            tip=branch_txn.expand_multi_rotation_events()[-1],
+            start_index=2,
+            outputs=[],
+            txn_time=2,
+        )
+        self.assertEqual(next_txn.rotations[0].prev_public_key_hash, keys["twice_prerotated_key_hash"])
+        self.assertEqual(next_txn.rotations[0].public_key_hash, next_key["address"])
 
     async def test_complete_rejects_mismatched_rotation(self):
         created = service.create_request(self.config)

@@ -8,9 +8,11 @@ seed never leaves the device and is sealed with the local binding backend.
 ## Flow
 
 1. **On the device**: create a request. The plugin generates the child seed
-   (64 bytes), derives `Kp0` / `Kp1` using `derive_secure_path`, seals the seed
-   with the selected binding backend, and emits a provisioning request QR
-   payload (`yadacoin-device-provisioning-request`).
+   (64 bytes), derives PQ `Kp0` / `Kp1` (ML-DSA-65 via `pq_kel_key` using the
+   domain-separated device-branch seed material), seals the seed with the
+   selected binding backend, and emits a provisioning request QR payload
+   (`yadacoin-device-provisioning-request`). The request commits PQ addresses
+   for the device branch keys.
 2. **In the wallet**: the operator wallet scans the request and produces a
    signed branch rotation (`type: "device"`) whose `prerotated_key_hash` /
    `twice_prerotated_key_hash` match the request, wrapped in a
