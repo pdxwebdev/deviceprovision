@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YadaCoin Device Provisioning</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 24px; max-width: 860px; }
+      textarea { width: 100%; min-height: 120px; box-sizing: border-box; font-family: monospace; }
+      input { width: 100%; box-sizing: border-box; }
+      pre { background: #f5f5f5; padding: 12px; border-radius: 6px; overflow: auto; white-space: pre-wrap; }
+      section { margin-bottom: 24px; }
+      .risk-high { color: #b00020; }
+      .risk-medium { color: #8a5a00; }
+      .risk-low { color: #1b5e20; }
+    </style>
+  </head>
+  <body>
+    <h1>YadaCoin Device Provisioning</h1>
+
+    <section>
+      <h2>Binding backend</h2>
+      <pre id="backend">Loading…</pre>
+    </section>
+
+    <section>
+      <h2>1. Create device request (on the device)</h2>
+      <label>Label: <input id="label" placeholder="laptop" /></label>
+      <button id="create">Create request</button>
+      <p>Request QR payload (transfer to wallet):</p>
+      <textarea id="request-qr" readonly></textarea>
+      <p>Request id: <code id="request-id"></code></p>
+    </section>
+
+    <section>
+      <h2>2. Complete with wallet-signed rotation</h2>
+      <p>Paste the signed device-branch rotation payload produced by the wallet.</p>
+      <textarea id="signed-payload"></textarea>
+      <button id="complete">Validate and broadcast</button>
+    </section>
+
+    <section>
+      <h2>Status</h2>
+      <pre id="out">—</pre>
+    </section>
+
+    <script>
+      const out = document.getElementById("out");
+      async function call(path, method, body) {
+        const resp = await fetch(path, {
+          method: method || "GET",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        let data;
+        try { data = await resp.json(); } catch (e) { data = { status: resp.status }; }
+        return { ok: resp.ok, data };
+      }
+      async function loadBackend() {
+        const r = await call("/deviceprovision/backend");
+        const b = (r.data && r.data.backend) || {};
+        const el = document.getElementById("backend");
+        if (!r.ok) { el.textContent = JSON.stringify(r.data, null, 2); return; }
+        el.textContent = JSON.stringify(b, null, 2);
+      }
+      loadBackend();
+      document.getElementById("create").onclick = async () => {
+        const r = await call("/deviceprovision/request", "POST", {
+          label: document.getElementById("label").value.trim(),
+        });
+        out.textContent = JSON.stringify(r.data, null, 2);
+        if (r.ok) {
+          document.getElementById("request-qr").value = r.data.qr || "";
+          document.getElementById("request-id").textContent = r.data.request_id || "";
+          loadBackend();
+        }
+      };
+      document.getElementById("complete").onclick = async () => {
+        const payload = document.getElementById("signed-payload").value.trim();
+        const r = await call("/deviceprovision/complete", "POST", {
+          signed_payload: payload,
+          request_id: document.getElementById("request-id").textContent.trim() || undefined,
+        });
+        out.textContent = JSON.stringify(r.data, null, 2);
+      };
+    </script>
+  </body>
+</html>
